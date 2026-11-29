@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CECYCheck Zapopan — Registro</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <main class="container" style="max-width:460px; margin-top:40px;">
+    <div class="card">
+      <div class="brand" style="margin-bottom:6px;">CECYCheck Zapopan</div>
+      <p class="muted" id="subInfo" style="margin-top:0;">Cargando sesión...</p>
+      <div id="statusBox" class="alert hidden"></div>
+
+      <form id="checkinForm">
+        <label for="matricula">Matrícula</label>
+        <input id="matricula" type="text" required placeholder="Ej. 202601" autocomplete="off" />
+
+        <label for="keyword">Palabra clave del día</label>
+        <input id="keyword" type="text" required placeholder="Palabra clave de la clase" autocomplete="off" />
+
+        <button type="submit" id="btnSubmit" class="btn btn-primary" style="width:100%;">Confirmar Asistencia</button>
+      </form>
+    </div>
+  </main>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get("s") || "";
+    const token = params.get("t") || "";
+    let requireGps = false;
+
+    function getDeviceId() {
+      let id = localStorage.getItem("cecycheck_device_id");
+      if (!id) {
+        id = "dev-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+        localStorage.setItem("cecycheck_device_id", id);
+      }
+      return id;
+    }
+
+    function showStatus(msg, isOk) {
+      const box = document.getElementById("statusBox");
+      box.textContent = msg;
+      box.className = "alert " + (isOk ? "alert-ok" : "alert-err");
+    }
+
+    async function init() {
+      if (!sessionId || !token) {
+        showStatus("Enlace incompleto. Escanea nuevamente el código QR.", false);
+        document.getElementById("checkinForm").classList.add("hidden");
+        return;
+      }
+      try {
+        const res = await fetch(`/api/sessions/public?sessionId=${encodeURIComponent(sessionId)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        requireGps = data.requireGps;
+        document.getElementById("subInfo").textContent = `Grupo: ${data.groupName}` + (requireGps ? " (requiere GPS)" : "");
+        if (data.status !== "open") {
+          showStatus("Este pase de lista ya fue cerrado por el docente.", false);
+          document.getElementById("checkinForm").classList.add("hidden");
+        }
+      } catch (err) {
+        showStatus(err.message || "Sesión no encontrada.", false);
+        document.getElementById("checkinForm").classList.add("hidden");
+      }
+    }
+
+    document.getElementById("checkinForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnSubmit");
+      btn.disabled = true;
+      btn.textContent = "Registrando...";
+
+      const submitData = async (lat, lng) => {
+        try {
+          const res = await fetch("/api/checkin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sessionId,
+              token,
+              matricula: document.getElementById("matricula").value.trim(),
+              keyword: document.getElementById("keyword").value.trim(),
+              deviceId: getDeviceId(),
+              lat,
+              lng,
+            }),
+          });
+          const data = await res.json();
+          btn.disabled = false;
+          btn.textContent = "Confirmar Asistencia";
+          if (!res.ok) { showStatus(data.error, false); return; }
+          showStatus(`¡Asistencia registrada! ${data.student.name} (${data.groupName}) a las ${data.timestamp}.`, true);
+          document.getElementById("checkinForm").classList.add("hidden");
+        } catch {
+          btn.disabled = false;
+          btn.textContent = "Confirmar Asistencia";
+          showStatus("Error de conexión con el servidor.", false);
+        }
+      };
+
+      if (requireGps) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => submitData(pos.coords.latitude, pos.coords.longitude),
+          () => {
+            btn.disabled = false;
+            btn.textContent = "Confirmar Asistencia";
+            showStatus("Debes permitir el acceso a tu ubicación GPS para confirmar que estás en el salón.", false);
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      } else {
+        submitData(null, null);
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

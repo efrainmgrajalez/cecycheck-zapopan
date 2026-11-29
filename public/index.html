@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CECYCheck Zapopan — Panel Docente</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">CECYCheck Zapopan <span class="muted" style="font-weight:400;">| Panel Docente</span></div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="lista">Pasar Lista</button>
+      <button class="tab-btn" data-tab="grupos">Grupos y Alumnos</button>
+      <button class="tab-btn" data-tab="reportes">Reportes (Excel)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section id="tab-lista">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Iniciar pase de lista</h2>
+          <label for="sesGroup">Grupo</label>
+          <select id="sesGroup"></select>
+
+          <label for="sesKeyword">Palabra clave del día (candado)</label>
+          <input id="sesKeyword" type="text" placeholder="Ej. quimica10, zapopan..." />
+
+          <label for="sesRot">Modo del código QR</label>
+          <select id="sesRot">
+            <option value="0" selected>QR fijo (no cambia durante la sesión)</option>
+            <option value="30">Dinámico: cada 30 segundos</option>
+            <option value="60">Dinámico: cada 60 segundos</option>
+          </select>
+
+          <label style="display:flex; align-items:center; gap:8px; font-weight:500; margin-bottom:10px;">
+            <input id="useGps" type="checkbox" style="width:auto; margin:0;" />
+            Validar ubicación GPS del salón
+          </label>
+
+          <div id="gpsBox" class="hidden" style="background:#f8fafc; padding:12px; border-radius:8px; margin-bottom:14px;">
+            <button type="button" id="btnGetGps" class="btn btn-outline">Capturar mi ubicación actual</button>
+            <p id="gpsStatus" class="muted" style="margin:6px 0 8px;">Sin ubicación capturada.</p>
+            <label for="gpsRadius">Radio permitido</label>
+            <select id="gpsRadius" style="margin-bottom:0;">
+              <option value="60">60 metros</option>
+              <option value="120" selected>120 metros</option>
+              <option value="200">200 metros</option>
+            </select>
+          </div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="btnStartSession" class="btn btn-primary">Abrir Pase de Lista</button>
+            <button id="btnStopSession" class="btn btn-danger hidden">Cerrar Lista</button>
+          </div>
+          <p id="sesMsg" class="muted" style="margin-top:10px;"></p>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h2 style="margin:0;">Código QR</h2>
+            <span id="sesBadge" class="badge badge-closed">Cerrado</span>
+          </div>
+          <div id="qrPlaceholder" class="qr-box">
+            <p class="muted">Inicia un pase de lista para proyectar el código QR.</p>
+          </div>
+          <div id="qrActiveBox" class="qr-box hidden">
+            <canvas id="qrCanvas"></canvas>
+            <p id="qrModeText" style="margin:12px 0 4px; font-weight:600;"></p>
+            <p class="muted" style="margin:0 0 8px;">Palabra clave: <strong id="showKeyword"></strong></p>
+            <a id="directCheckinLink" href="#" target="_blank" class="muted" style="word-break:break-all;"></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 style="margin:0;">Asistencias en vivo</h2>
+          <strong id="liveCount" style="font-size:1.1rem; color:var(--primary);">0 / 0</strong>
+        </div>
+        <div style="overflow-x:auto; margin-top:12px;">
+          <table>
+            <thead><tr><th>#</th><th>Matrícula</th><th>Nombre</th><th>Hora</th><th>Distancia</th></tr></thead>
+            <tbody id="liveTableBody"><tr><td colspan="5" class="muted">Aún no hay registros en esta sesión.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-grupos" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Crear nuevo grupo</h2>
+          <label for="grpName">Nombre del grupo</label>
+          <input id="grpName" type="text" placeholder="Ej. 3°B - Matemáticas" />
+          <label for="grpStudents">Lista de alumnos (uno por línea: <code>Matrícula, Nombre</code>)</label>
+          <textarea id="grpStudents" rows="10" placeholder="202601, Ana García López&#10;202602, Carlos Méndez Ruiz"></textarea>
+          <button id="btnCreateGroup" class="btn btn-primary">Guardar Grupo</button>
+          <p id="grpMsg" class="muted" style="margin-top:10px;"></p>
+        </div>
+        <div class="card">
+          <h2>Mis grupos</h2>
+          <div id="groupsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-reportes" class="hidden">
+      <div class="card">
+        <h2>Descargar insumo de asistencia</h2>
+        <div style="display:flex; gap:12px; align-items:end; flex-wrap:wrap;">
+          <div style="flex:1; min-width:240px;">
+            <label for="repGroup">Selecciona el grupo</label>
+            <select id="repGroup" style="margin-bottom:0;"></select>
+          </div>
+          <button id="btnDownloadCsv" class="btn btn-success">Descargar Excel (CSV)</button>
+        </div>
+        <div id="reportPreview" style="overflow-x:auto; margin-top:20px;"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/qr.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
